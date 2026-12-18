@@ -1,0 +1,8 @@
+-- 客戶基本資料（公司、窗口、電話、Email、類型、負責業務、備註）
+alter table clients add column if not exists profile jsonb;
+update clients set profile = '{"company": "台灣米其林輪胎股份有限公司", "contact_name": "林怡君", "title": "福委會 課長", "phone": "02-2712-3456", "email": "lin.yijun@example.com", "type": "製造業・福委會採購", "owner": "Alice Yang", "note": "決策要經管理部王經理和福委主委，偏好可線上兌換的禮券"}'::jsonb where id = 'mich' and profile is null;
+update clients set profile = '{"company": "AWS 雲端部門（台灣）", "contact_name": "吳佳蓉", "title": "HR 部 經理", "phone": "02-8758-1234", "email": "wu.jiarong@example.com", "type": "科技業・人資採購", "owner": "Alice Yang", "note": "年終改發電子禮券，重視發放流程簡單"}'::jsonb where id = 'aws' and profile is null;
+update clients set profile = '{"company": "Chicco 台灣", "contact_name": "黃志明", "title": "電商部 經理", "phone": "02-2658-7788", "email": "huang.zm@example.com", "type": "母嬰品牌・電商合作", "owner": "Alice Yang", "note": "上架前要看母嬰類流量和檔期規劃"}'::jsonb where id = 'chicco' and profile is null;
+update clients set profile = '{"company": "順達科技股份有限公司", "contact_name": "張雅婷", "title": "採購部 專員", "phone": "03-578-2266", "email": "chang.yating@example.com", "type": "電子製造・採購", "owner": "Alice Yang", "note": "簽核人未定，可能是採購經理或人資主管"}'::jsonb where id = 'shunda' and profile is null;
+update clients set profile = '{"company": "華碩電腦股份有限公司", "contact_name": "李佩珊", "title": "福委會 承辦", "phone": "02-2894-3447", "email": "li.peishan@example.com", "type": "科技業・福委會", "owner": "Alice Yang", "note": "分批發放，名單用 Excel 提供"}'::jsonb where id = 'asus' and profile is null;
+update clients set profile = '{"company": "康軒文教事業股份有限公司", "contact_name": "陳淑芬", "title": "人資部 主任", "phone": "02-8665-8000", "email": "chen.shufen@example.com", "type": "出版教育・人資", "owner": "Alice Yang", "note": "每份 500 元內，要實用、不要文具"}'::jsonb where id = 'kx' and profile is null;

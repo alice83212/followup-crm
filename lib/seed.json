@@ -13,6 +13,7 @@
    "next_step": "12/22（二）寄方案、報價與店家清單",
    "due_date": "2026-12-22",
    "summary": "預算已通過，12/22（二）寄方案比較和報價，等 1/5（二）定案。",
+   "profile": {"company": "台灣米其林輪胎股份有限公司", "contact_name": "林怡君", "title": "福委會 課長", "phone": "02-2712-3456", "email": "lin.yijun@example.com", "type": "製造業・福委會採購", "owner": "Alice Yang", "note": "決策要經管理部王經理和福委主委，偏好可線上兌換的禮券"},
    "sort": 0
   },
   {
@@ -28,6 +29,7 @@
    "next_step": "12/22（二） 提供電子禮券方案",
    "due_date": "2026-12-22",
    "summary": "剛開始接觸。12/22（二）寄方案簡介和供應商登錄文件。",
+   "profile": {"company": "AWS 雲端部門（台灣）", "contact_name": "吳佳蓉", "title": "HR 部 經理", "phone": "02-8758-1234", "email": "wu.jiarong@example.com", "type": "科技業・人資採購", "owner": "Alice Yang", "note": "年終改發電子禮券，重視發放流程簡單"},
    "sort": 1
   },
   {
@@ -43,6 +45,7 @@
    "next_step": "寄合作條件與上架流程",
    "due_date": "2026-12-17",
    "summary": "合作意願高，卡在抽成表。抽成表已逾期 1 天，要盡快寄出。",
+   "profile": {"company": "Chicco 台灣", "contact_name": "黃志明", "title": "電商部 經理", "phone": "02-2658-7788", "email": "huang.zm@example.com", "type": "母嬰品牌・電商合作", "owner": "Alice Yang", "note": "上架前要看母嬰類流量和檔期規劃"},
    "sort": 2
   },
   {
@@ -58,6 +61,7 @@
    "next_step": "12/23（三） 寄新舊方案比較",
    "due_date": "2026-12-23",
    "summary": "續約方向確定。12/23（三）寄新舊方案比較，並問清楚由誰簽核。",
+   "profile": {"company": "順達科技股份有限公司", "contact_name": "張雅婷", "title": "採購部 專員", "phone": "03-578-2266", "email": "chang.yating@example.com", "type": "電子製造・採購", "owner": "Alice Yang", "note": "簽核人未定，可能是採購經理或人資主管"},
    "sort": 3
   },
   {
@@ -73,6 +77,7 @@
    "next_step": "今天確認首批發放名單與地址",
    "due_date": "2026-12-18",
    "summary": "已成交。今天要確認 1 月首批 120 位名單和寄送地址。",
+   "profile": {"company": "華碩電腦股份有限公司", "contact_name": "李佩珊", "title": "福委會 承辦", "phone": "02-2894-3447", "email": "li.peishan@example.com", "type": "科技業・福委會", "owner": "Alice Yang", "note": "分批發放，名單用 Excel 提供"},
    "sort": 4
   },
   {
@@ -88,6 +93,7 @@
    "next_step": "12/21（一）寄樣品",
    "due_date": "2026-12-21",
    "summary": "報價初稿已寄，客戶想先看樣品。12/21（一）寄出 3 款。",
+   "profile": {"company": "康軒文教事業股份有限公司", "contact_name": "陳淑芬", "title": "人資部 主任", "phone": "02-8665-8000", "email": "chen.shufen@example.com", "type": "出版教育・人資", "owner": "Alice Yang", "note": "每份 500 元內，要實用、不要文具"},
    "sort": 5
   }
  ],
@@ -1444,7 +1450,7 @@
     "points": [
      {
       "who": "張專員",
-      "text": "希望新方案多加餐飲和量販店，讓同仁有更多選擇"
+      "text": "新方案要多加餐飲和量販店"
      },
      {
       "who": "張專員",
@@ -1494,7 +1500,7 @@
     }
    },
    "past_points": [
-    "張專員：希望新方案多加餐飲和量販店，讓同仁有更多選擇",
+    "張專員：新方案要多加餐飲和量販店",
     "張專員：簽核人未定：採購經理或人資主管"
    ],
    "sort": 0
@@ -1749,7 +1755,7 @@
      },
      {
       "who": "李小姐",
-      "text": "禮券寄到各廠區人資窗口，台北和桃園分開寄"
+      "text": "禮券分台北、桃園寄給廠區人資"
      },
      {
       "who": "李小姐",
@@ -1800,7 +1806,7 @@
    },
    "past_points": [
     "李小姐：首批 120 人，名單 12/25（五）前給",
-    "李小姐：禮券寄到各廠區人資窗口，台北和桃園分開寄",
+    "李小姐：禮券分台北、桃園寄給廠區人資",
     "李小姐：之後每月 25 日前提供下個月名單"
    ],
    "sort": 0

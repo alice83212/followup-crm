@@ -9,7 +9,7 @@ const job = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const step = (text) => out({ type: 'step', text });
 
-const { client, meeting, history = [], today } = job;
+const { client = {}, meeting = {}, history = [], today } = job;
 const transcriptText = (meeting.transcript || []).map((l) => `[${l.t}] ${l.who}：${l.text}`).join('\n');
 const textResult = (t) => ({ content: [{ type: 'text', text: t }] });
 
@@ -56,6 +56,10 @@ const SCHEMAS = {
     type: 'object', additionalProperties: false, required: ['answer'],
     properties: { answer: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string' }, description: '2～3 條重點回答，每條一句、30 字以內，不要鋪陳' } },
   },
+  help: {
+    type: 'object', additionalProperties: false, required: ['answer'],
+    properties: { answer: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' }, description: '1～3 條簡短回答，每條一句、30 字以內' } },
+  },
   polish: {
     type: 'object', additionalProperties: false, required: ['subject', 'body'],
     properties: { subject: { type: 'string' }, body: { type: 'string', description: '改寫後的信件本文，不含結尾署名' } },
@@ -74,10 +78,19 @@ const PROMPTS = {
   polish: `請把下面這封跟進信改寫成「${job.custom ? '自訂：' + job.custom : TONES[job.tone] || TONES.pro}」。不要加入會議沒講的內容。\n主旨：${job.email?.subject || ''}\n本文：\n${job.email?.body || ''}\n\n【這場會議逐字稿，用來確認事實】\n${transcriptText}`,
 };
 
+const GUIDE = `【大利 CRM 小幫手 使用說明】
+- 會議整理頁：左邊選客戶和會議，按「從 Google Meet 匯入」或「自行上傳逐字稿」放進逐字稿（Zoom、Teams 即將支援），按「用 AI 整理這場會議」。
+- 整理結果有四個分頁：會議重點、客戶需求（沒提到的標待確認）、待辦事項（可打勾、設提醒、下載加到 Google 日曆）、寫給客戶的信（可 AI 潤飾成專業版、有溫度版、精簡版或自訂，確認後複製或開成 Gmail 草稿）。
+- 會議重點下方可以「問 AI 這場會議」。
+- 客戶管理頁：上面是今日待辦清單（逾期排最上面，可打勾、寫跟進信），下面是客戶清單或看板；看板可拖曳卡片換成交階段。點客戶會打開右側面板：基本資料（可編輯）、進度總結、會議紀錄、完整逐字稿。
+- 設定頁：每日提醒時間、重看導覽。右下角的大利可以重看導覽或問問題。
+- 真人客服：support@example.com（示範）。`;
+PROMPTS.help = `使用者問：「${job.question || ''}」\n只根據下面的使用說明回答怎麼操作這個系統；說明沒有的就說目前不支援或請聯絡真人客服。\n\n${GUIDE}`;
+
 const mode = job.mode;
 if (!SCHEMAS[mode]) { out({ type: 'error', message: '不支援的模式' }); process.exit(1); }
 
-step(mode === 'analyze' ? 'AI 開始整理這場會議' : mode === 'ask' ? 'AI 開始找答案' : 'AI 開始潤飾信件');
+step(mode === 'analyze' ? 'AI 開始整理這場會議' : mode === 'ask' ? 'AI 開始找答案' : mode === 'help' ? '大利思考中' : 'AI 開始潤飾信件');
 try {
   let final = null;
   for await (const msg of query({

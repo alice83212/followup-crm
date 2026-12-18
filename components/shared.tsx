@@ -27,31 +27,51 @@ export async function patch(url: string, body: unknown) {
 
 export type AgentRun = { steps: string[]; running: boolean; error?: string };
 
-// 呼叫 /api/agent，一行一行讀進度
+// 把技術性的錯誤換成看得懂的提示
+function friendly(msg: string): string {
+  if (/api key|authentication|401|額度/i.test(msg)) return 'AI 金鑰有問題或額度用完了，請聯絡管理員檢查 ANTHROPIC_API_KEY。';
+  if (/rate|429|overloaded|529/i.test(msg)) return 'AI 現在比較忙，請等一下再試一次。';
+  if (/timeout|逾時|aborted/i.test(msg)) return 'AI 回應太久了，請再試一次。';
+  if (/failed to fetch|network|load failed/i.test(msg)) return '連不上伺服器，請檢查網路後再試一次。';
+  return msg.length > 80 ? 'AI 這次沒有完成，請再試一次。' : msg;
+}
+
+// 呼叫 /api/agent，一行一行讀進度；最多等 150 秒
 export async function callAgent(body: Record<string, unknown>, onStep: (s: string) => void): Promise<any> {
-  const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || 'AI 呼叫失敗');
-  const reader = r.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '', result: any = null, err: string | null = null;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (!line) continue;
-      const ev = JSON.parse(line);
-      if (ev.type === 'step') onStep(ev.text);
-      else if (ev.type === 'result') result = ev.data;
-      else if (ev.type === 'error') err = ev.message;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 150_000);
+  try {
+    let r: Response;
+    try {
+      r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    } catch (e) { throw new Error(friendly(String((e as Error)?.message || e))); }
+    if (!r.ok || !r.body) throw new Error(friendly((await r.json().catch(() => ({}))).error || `AI 呼叫失敗（${r.status}）`));
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', result: any = null, err: string | null = null;
+    for (;;) {
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try { chunk = await reader.read(); } catch (e) { throw new Error(friendly(String((e as Error)?.message || e))); }
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        let ev: any;
+        try { ev = JSON.parse(line); } catch { continue; }
+        if (ev.type === 'step') onStep(ev.text);
+        else if (ev.type === 'result') result = ev.data;
+        else if (ev.type === 'error') err = ev.message;
+      }
     }
+    if (err) throw new Error(friendly(err));
+    if (!result) throw new Error('AI 沒有回傳結果，請再試一次。');
+    return result;
+  } finally {
+    clearTimeout(timer);
   }
-  if (err) throw new Error(err);
-  if (!result) throw new Error('AI 沒有回傳結果');
-  return result;
 }
 
 // AI 執行中只顯示一行「AI 整理中…」＋已經過幾秒，不列出中間步驟

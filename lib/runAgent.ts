@@ -12,7 +12,7 @@ export type AgentEvent =
   | { type: 'error'; message: string };
 
 export type AgentJob = {
-  mode: 'analyze' | 'ask' | 'polish';
+  mode: 'analyze' | 'ask' | 'polish' | 'help';
   client: unknown;
   meeting: unknown;
   history?: unknown[];
@@ -233,6 +233,8 @@ async function* runMock(job: AgentJob): AsyncGenerator<AgentEvent> {
         email: { subject: `${c?.name || ''} 會議摘要與下一步`, body: `${c?.contact || '您好'}：\n\n謝謝今天撥空開會，以下是會議重點：\n${points.map((p, i) => `${i + 1}. ${p.text}`).join('\n')}\n\n有任何問題都歡迎跟我說。` },
       },
     };
+  } else if (job.mode === 'help') {
+    yield { type: 'result', data: { answer: ['示範模式：大利目前只會回答快捷按鈕的問題。', '設定 ANTHROPIC_API_KEY 後，就能自由提問。'] } };
   } else if (job.mode === 'ask') {
     yield { type: 'step', text: '整理完成' };
     const q = job.question || '';

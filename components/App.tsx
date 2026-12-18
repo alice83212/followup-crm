@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import MeetingsPage, { type MeetTab } from './MeetingsPage';
 import ClientsPage, { type Panel } from './ClientsPage';
 import { Cat } from './Cat';
+import HelpChat from './HelpChat';
 import type { Data } from './shared';
 
 type Page = 'meet' | 'clients' | 'settings';
@@ -10,14 +11,14 @@ type Step = { t: string; d: string; page: Page; tab?: MeetTab; view?: 'list' | '
 
 const STEPS: Step[] = [
   { page: 'meet', targets: ['tour-import'], t: '先把會議逐字稿放進來', d: '開完會後，按「從 Google Meet 匯入」選錄影，或按「自行上傳逐字稿」上傳檔案。Zoom 和 Teams 即將支援。' },
-  { page: 'meet', tab: 'points', targets: ['tour-transcript', 'tour-ai'], t: '會議重點：逐字稿自動變重點', d: '左邊是 Google Meet 的會議逐字稿，AI 會自動整理成右邊的重點，每一條都標出是誰說的。' },
+  { page: 'meet', tab: 'points', targets: ['tour-transcript', 'tour-ai'], t: '會議重點：逐字稿自動變重點', d: '左邊是 Google Meet 的會議逐字稿，AI 會自動整理成右邊的重點，一條一句、一眼看完。' },
   { page: 'meet', tab: 'points', targets: ['tour-ask'], t: '有問題，直接問 AI', d: '點快捷按鈕，或在下面打字問，例如「課長講了哪些我要注意的？」，AI 會讀逐字稿和過去的會議來回答。' },
   { page: 'meet', tab: 'needs', targets: ['tour-ai'], t: '客戶需求', d: 'AI 從會議裡整理出這位客戶要什麼：窗口、預算、時程、決策者。沒提到的會標「待確認」，不會亂填。' },
   { page: 'meet', tab: 'todos', targets: ['tour-ai'], t: '待辦事項', d: '會後該做的事都列在這裡，有日期和負責人。可以打勾、設定提醒，也能加到 Google 日曆。' },
   { page: 'meet', tab: 'email', targets: ['tour-ai'], t: '寫給客戶的信', d: 'AI 已經依會議內容寫好跟進信。可以用 AI 潤飾成專業版或有溫度版，確認後再寄出。' },
   { page: 'clients', targets: ['tour-today'], t: '今天要趕快聯繫的客戶', d: '這裡是妳今天需要趕快聯繫的客戶，逾期的排最上面。每天打開，先看這裡就好。' },
   { page: 'clients', targets: ['tour-mailbtn'], t: '一鍵寫跟進信', d: '需要寫信時，按這裡就能立即寫跟進信聯繫客戶。草稿已經寫好，妳確認後再寄。' },
-  { page: 'clients', view: 'list', targets: ['tour-list'], t: '點任何一位客戶看詳情', d: '這是所有客戶的清單。點任何一列，右邊會打開這位客戶的會議紀錄和完整逐字稿。' },
+  { page: 'clients', view: 'list', targets: ['tour-list'], t: '點任何一位客戶看詳情', d: '這是所有客戶的清單。點任何一列，右邊會打開這位客戶的基本資料、會議紀錄和完整逐字稿。' },
   { page: 'clients', view: 'board', targets: ['tour-board'], t: '拖曳客戶，直接換階段', d: '這是看板，每一欄是一個成交階段。按住客戶卡片拖到別的欄位，或按卡片上的 ← →，筆數和金額會自動更新。' },
 ];
 
@@ -32,12 +33,18 @@ export default function App() {
   const [toast, setToast] = useState<{ t: string; undo?: () => void } | null>(null);
   const [tour, setTour] = useState(-1);
   const [party, setParty] = useState(false);
+  const [chat, setChat] = useState(false);
 
   const reload = useCallback(async () => {
-    const r = await fetch('/api/data', { cache: 'no-store' });
-    const j = await r.json();
-    if (!r.ok) { setErr(j.error || '讀取資料失敗'); return; }
-    setData(j);
+    try {
+      const r = await fetch('/api/data', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || '讀取資料失敗，請重新整理頁面。'); return; }
+      setErr('');
+      setData(j);
+    } catch {
+      setErr('連不上伺服器，請檢查網路後重新整理頁面。');
+    }
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
@@ -79,7 +86,7 @@ export default function App() {
   }
   function skip() { setTour(-1); localStorage.setItem('followup-toured', '1'); }
 
-  if (err) return <div className="page"><div className="card" style={{ padding: 24 }}>⚠ {err}</div></div>;
+  if (err) return <div className="page"><div className="card" style={{ padding: 24 }}>⚠ {err} <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => { setErr(''); reload(); }}>重試</button></div></div>;
   if (!data) return <div className="page"><div className="steps"><div><span className="spin" />載入中…</div></div></div>;
 
   const agentLabel = { mock: '示範模式（未設定 API key）', local: 'Claude Agent SDK・本機', sandbox: 'Claude Agent SDK・Vercel Sandbox' }[data.mode.agent];
@@ -88,7 +95,7 @@ export default function App() {
       <header className="top">
         <div className="brand"><img src="/logo.svg" alt="" width={32} height={32} style={{ borderRadius: 8 }} />大利 CRM 小幫手</div>
         <nav className="nav">
-          {([['meet', '會議整理'], ['clients', '客戶'], ['settings', '設定']] as [Page, string][]).map(([k, l]) => (
+          {([['meet', '會議整理'], ['clients', '客戶管理'], ['settings', '設定']] as [Page, string][]).map(([k, l]) => (
             <button key={k} className={page === k ? 'on' : ''} onClick={() => { setPage(k); setPanel(null); }}>{l}</button>
           ))}
         </nav>
@@ -106,7 +113,8 @@ export default function App() {
 
       {toast && <div className="toast"><span>{toast.t}</span>{toast.undo && <button className="btn ghost sm" onClick={() => { toast.undo?.(); setToast(null); }}>復原</button>}</div>}
       {tour >= 0 && <Tour i={tour} onNext={() => go(tour + 1)} onPrev={() => go(tour - 1)} onSkip={skip} />}
-      {tour < 0 && <button className="helpbtn catbtn" title="重看操作導覽" aria-label="重看操作導覽" onClick={startTour}><Cat size={44} /></button>}
+      {tour < 0 && chat && <HelpChat onTour={startTour} onClose={() => setChat(false)} />}
+      {tour < 0 && !chat && <button className="helpbtn catbtn" title="有問題問大利" aria-label="開啟大利客服" onClick={() => setChat(true)}><Cat size={44} /><span className="catbtn-tip">有問題問我</span></button>}
       {party && <Party />}
     </>
   );
