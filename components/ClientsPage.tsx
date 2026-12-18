@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import type { Client, Meeting } from '@/lib/types';
+import type { Client, ClientProfile, Meeting } from '@/lib/types';
 import { STAGES } from '@/lib/types';
 import EmailEditor from './EmailEditor';
 import { daysFromToday, emailOf, fmtDate, latestMeeting, patch, type Data } from './shared';
@@ -59,7 +59,7 @@ export default function ClientsPage({ data, setData, view, setView, panel, setPa
   return (
     <div>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-        <div><h1>客戶</h1><div className="small muted">今天是 {fmtDate(process.env.NEXT_PUBLIC_DEMO_TODAY || '2026-12-18')}（示範日期）</div></div>
+        <div><h1>客戶管理</h1><div className="small muted">今天是 {fmtDate(process.env.NEXT_PUBLIC_DEMO_TODAY || '2026-12-18')}（示範日期）</div></div>
       </div>
       <div className="stats">
         {stat('today', todayList.length, '今天要跟進', '看是誰（含逾期）', 'var(--orange)')}
@@ -128,7 +128,7 @@ export default function ClientsPage({ data, setData, view, setView, panel, setPa
         const c = clients.find((x) => x.id === panel.id);
         if (!c) return null;
         return panel.kind === 'client'
-          ? <ClientPanel c={c} data={data} onClose={() => setPanel(null)} onMail={() => setPanel({ kind: 'mail', id: c.id })} onTr={setTr} openMeeting={openMeeting} />
+          ? <ClientPanel c={c} data={data} onClose={() => setPanel(null)} onMail={() => setPanel({ kind: 'mail', id: c.id })} onTr={setTr} openMeeting={openMeeting} onProfile={(p) => { setData((d) => ({ ...d, clients: d.clients.map((x) => (x.id === c.id ? { ...x, profile: p } : x)) })); onToast('已儲存客戶資料'); }} />
           : <MailPanel c={c} data={data} onClose={() => setPanel(null)} onClient={() => setPanel({ kind: 'client', id: c.id })} onToast={onToast} openMeeting={openMeeting} />;
       })()}
       {tr && <TranscriptModal m={tr} c={clients.find((x) => x.id === tr.client_id)!} onClose={() => setTr(null)} />}
@@ -168,7 +168,55 @@ function Board({ clients, onOpen, onMove }: { clients: Client[]; onOpen: (id: st
   );
 }
 
-function ClientPanel({ c, data, onClose, onMail, onTr, openMeeting }: { c: Client; data: Data; onClose: () => void; onMail: () => void; onTr: (m: Meeting) => void; openMeeting: (id: string) => void }) {
+const PROFILE_FIELDS: [keyof ClientProfile, string][] = [
+  ['company', '公司'], ['contact_name', '窗口'], ['title', '職稱'], ['phone', '電話'],
+  ['email', 'Email'], ['type', '客戶類型'], ['owner', '負責業務'], ['note', '備註'],
+];
+const EMPTY_PROFILE: ClientProfile = { company: '', contact_name: '', title: '', phone: '', email: '', type: '', owner: '', note: '' };
+
+// 客戶基本資料：可編輯，存進資料庫
+function ProfileCard({ c, onSaved }: { c: Client; onSaved: (p: ClientProfile) => void }) {
+  const p = { ...EMPTY_PROFILE, company: c.name, ...(c.profile || {}) };
+  const [edit, setEdit] = useState(false);
+  const [form, setForm] = useState<ClientProfile>(p);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { setEdit(false); setErr(''); }, [c.id]);
+  const save = async () => {
+    setSaving(true); setErr('');
+    try { await patch(`/api/clients/${c.id}`, { profile: form }); onSaved(form); setEdit(false); }
+    catch (e) { setErr((e as Error).message || '儲存失敗，請再試一次'); }
+    finally { setSaving(false); }
+  };
+  return (
+    <div className="box profile">
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <div className="small" style={{ fontWeight: 700 }}>客戶基本資料</div>
+        {!edit
+          ? <button className="btn ghost sm" onClick={() => { setForm(p); setEdit(true); }}>✎ 編輯</button>
+          : <div className="row" style={{ gap: 6 }}>
+              <button className="btn ghost sm" disabled={saving} onClick={() => setEdit(false)}>取消</button>
+              <button className="btn primary sm" disabled={saving} onClick={save}>{saving ? '儲存中…' : '儲存'}</button>
+            </div>}
+      </div>
+      <div className="pgrid">
+        {PROFILE_FIELDS.map(([k, l]) => (
+          <div key={k} className={k === 'note' || k === 'company' ? 'full' : ''}>
+            <div className="l">{l}</div>
+            {edit
+              ? (k === 'note'
+                ? <textarea className="field" rows={2} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+                : <input className="field" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />)
+              : <div className="v">{k === 'email' && p[k] ? <a href={`mailto:${p[k]}`}>{p[k]}</a> : k === 'phone' && p[k] ? <a href={`tel:${p[k]}`}>{p[k]}</a> : (p[k] || '—')}</div>}
+          </div>
+        ))}
+      </div>
+      {err && <div className="small" style={{ color: 'var(--red)', marginTop: 6 }}>⚠ {err}</div>}
+    </div>
+  );
+}
+
+function ClientPanel({ c, data, onClose, onMail, onTr, openMeeting, onProfile }: { c: Client; data: Data; onClose: () => void; onMail: () => void; onTr: (m: Meeting) => void; openMeeting: (id: string) => void; onProfile: (p: ClientProfile) => void }) {
   const meetings = data.meetings.filter((m) => m.client_id === c.id).sort((a, b) => a.sort - b.sort);
   const [openIdx, setOpenIdx] = useState<number[]>([0]);
   const latest = meetings[0];
@@ -181,7 +229,8 @@ function ClientPanel({ c, data, onClose, onMail, onTr, openMeeting }: { c: Clien
           <button className="x" onClick={onClose} aria-label="關閉">×</button>
         </div>
         <div className="drawer-b">
-          <div className="box"><div className="small" style={{ fontWeight: 700 }}>目前進度總結</div><div>{c.summary || '—'}</div>
+          <ProfileCard c={c} onSaved={onProfile} />
+          <div className="box" style={{ marginTop: 10 }}><div className="small" style={{ fontWeight: 700 }}>目前進度總結</div><div>{c.summary || '—'}</div>
             <div className="small" style={{ marginTop: 6 }}><b>下一步：</b>{c.next_step}（{fmtDate(c.due_date)}）</div></div>
           <div className="row" style={{ margin: '12px 0' }}>
             <button className="btn primary sm" onClick={onMail}>✉ 寫跟進信</button>

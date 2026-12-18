@@ -8,7 +8,12 @@ export const maxDuration = 300;
 export async function POST(req: Request) {
   const body = await req.json();
   const mode = body.mode;
-  if (!['analyze', 'ask', 'polish'].includes(mode)) return Response.json({ error: '不支援的模式' }, { status: 400 });
+  if (!['analyze', 'ask', 'polish', 'help'].includes(mode)) return Response.json({ error: '不支援的模式' }, { status: 400 });
+  if (mode === 'help') {
+    const q = typeof body.question === 'string' ? body.question.trim().slice(0, 300) : '';
+    if (!q) return Response.json({ error: '請輸入問題' }, { status: 400 });
+    return streamEvents(runAgent({ mode: 'help', client: {}, meeting: {}, history: [], today: todayTaipei().label, question: q } as any));
+  }
   const meeting = await getMeeting(String(body.meetingId || ''));
   if (!meeting) return Response.json({ error: '找不到會議' }, { status: 404 });
   const client = await getClient(meeting.client_id);
@@ -46,6 +51,18 @@ export async function POST(req: Request) {
       } finally {
         ctrl.close();
       }
+    },
+  });
+  return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+function streamEvents(events: AsyncGenerator<AgentEvent>) {
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(ctrl) {
+      try { for await (const ev of events) ctrl.enqueue(enc.encode(JSON.stringify(ev) + '\n')); }
+      catch (e) { ctrl.enqueue(enc.encode(JSON.stringify({ type: 'error', message: String((e as Error)?.message || e) }) + '\n')); }
+      finally { ctrl.close(); }
     },
   });
   return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } });

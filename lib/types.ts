@@ -13,6 +13,11 @@ export type Client = {
   id: string; name: string; contact: string; who: string; sub: string | null; topic: string | null;
   stage: number; amount: number; amount_label: string | null; next_step: string | null;
   due_date: string | null; summary: string | null; sort: number;
+  profile: ClientProfile | null;
+};
+export type ClientProfile = {
+  company: string; contact_name: string; title: string; phone: string; email: string;
+  type: string; owner: string; note: string;
 };
 export type Meeting = {
   id: string; client_id: string; date_label: string | null; title: string; started_at: string | null;
