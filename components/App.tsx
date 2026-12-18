@@ -40,6 +40,27 @@ export default function App() {
     setData(j);
   }, []);
   useEffect(() => { reload(); }, [reload]);
+
+  // 網址記住目前在哪一頁：?page=clients&view=board、?page=meet&client=mich&tab=email，重新整理後停在原處
+  const [urlReady, setUrlReady] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const pg = q.get('page');
+    if (pg === 'meet' || pg === 'clients' || pg === 'settings') setPage(pg);
+    const c = q.get('client'); if (c) setClientId(c);
+    const t = q.get('tab'); if (t === 'points' || t === 'needs' || t === 'todos' || t === 'email') setTab(t);
+    const v = q.get('view'); if (v === 'list' || v === 'board') setView(v);
+    setUrlReady(true);
+  }, []);
+  useEffect(() => {
+    if (!urlReady) return;
+    const q = new URLSearchParams();
+    q.set('page', page);
+    if (page === 'meet') { q.set('client', clientId); q.set('tab', tab); }
+    if (page === 'clients') q.set('view', view);
+    const url = `${window.location.pathname}?${q.toString()}`;
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, '', url);
+  }, [urlReady, page, clientId, tab, view]);
   useEffect(() => { if (data && !localStorage.getItem('followup-toured')) startTour(); }, [!!data]); // eslint-disable-line
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 5000); return () => clearTimeout(id); }, [toast]);
 
