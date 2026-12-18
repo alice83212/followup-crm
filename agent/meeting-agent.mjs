@@ -112,6 +112,7 @@ try {
   step('整理完成');
   out({ type: 'result', data: final.structured_output, cost_usd: final.total_cost_usd });
 } catch (e) {
-  out({ type: 'error', message: String(e?.message || e) });
+  const msg = String(e?.message || e);
+  out({ type: 'error', message: /authentication|api key|401/i.test(msg) ? 'Anthropic API key 無效或沒有額度，請檢查 ANTHROPIC_API_KEY' : msg });
   process.exit(1);
 }

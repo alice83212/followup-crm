@@ -1,0 +1,101 @@
+'use client';
+import type { Analysis, Client, Meeting, Todo } from '@/lib/types';
+
+export type Data = { clients: Client[]; meetings: Meeting[]; todos: Todo[]; mode: { store: 'supabase' | 'memory'; agent: 'mock' | 'sandbox' | 'local' } };
+
+// 客戶頁的「今天」：示範資料以 12/18（五）為準，面試時日期才會對得上
+export const DEMO_TODAY = process.env.NEXT_PUBLIC_DEMO_TODAY || '2026-12-18';
+export const SIGNATURE = '\n\nBest Regards,\n\nAlice Yang｜資深業務經理\n員工福利方案部\n電話：0912-345-678（示意）';
+export const withSignature = (body: string) => (/Best Regards/i.test(body) ? body : body.trimEnd() + SIGNATURE);
+
+export function fmtDate(iso: string | null) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  return `${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
+}
+export function daysFromToday(iso: string | null) {
+  if (!iso) return 99;
+  return Math.round((new Date(iso + 'T00:00:00').getTime() - new Date(DEMO_TODAY + 'T00:00:00').getTime()) / 86400000);
+}
+
+export async function patch(url: string, body: unknown) {
+  const r = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '儲存失敗');
+  return r.json();
+}
+
+export type AgentRun = { steps: string[]; running: boolean; error?: string };
+
+// 呼叫 /api/agent，一行一行讀進度
+export async function callAgent(body: Record<string, unknown>, onStep: (s: string) => void): Promise<any> {
+  const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || 'AI 呼叫失敗');
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', result: any = null, err: string | null = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      const ev = JSON.parse(line);
+      if (ev.type === 'step') onStep(ev.text);
+      else if (ev.type === 'result') result = ev.data;
+      else if (ev.type === 'error') err = ev.message;
+    }
+  }
+  if (err) throw new Error(err);
+  if (!result) throw new Error('AI 沒有回傳結果');
+  return result;
+}
+
+export function Steps({ run }: { run: AgentRun | null }) {
+  if (!run) return null;
+  return (
+    <div className="steps">
+      {run.steps.map((s, i) => (
+        <div key={i}>{run.running && i === run.steps.length - 1 ? <span className="spin" /> : <span style={{ color: 'var(--teal)' }}>✓</span>}{s}</div>
+      ))}
+      {run.error && <div style={{ color: 'var(--red)' }}>⚠ {run.error}</div>}
+    </div>
+  );
+}
+
+// 下載 .ics 檔，匯入 Google 日曆
+export function downloadIcs(title: string, dateIso: string, note: string) {
+  const d = dateIso.replace(/-/g, '');
+  const next = new Date(dateIso + 'T00:00:00'); next.setDate(next.getDate() + 1);
+  const d2 = `${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}${String(next.getDate()).padStart(2, '0')}`;
+  const esc = (s: string) => s.replace(/[\\,;]/g, (m) => '\\' + m).replace(/\n/g, '\\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//followup-crm//TW', 'BEGIN:VEVENT', `UID:${Date.now()}@followup-crm`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d2}`, `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(note)}`, 'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = `${title.slice(0, 20)}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// 「12/22（二）」→ 2026-12-22（找不到日期就回傳 null）
+export function labelToIso(label: string | null): string | null {
+  const m = label?.match(/(\d{1,2})\/(\d{1,2})/);
+  if (!m) return null;
+  const month = +m[1], day = +m[2];
+  const year = month < 6 && +DEMO_TODAY.slice(5, 7) > 6 ? +DEMO_TODAY.slice(0, 4) + 1 : +DEMO_TODAY.slice(0, 4);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function latestMeeting(meetings: Meeting[], clientId: string) {
+  return meetings.filter((m) => m.client_id === clientId).sort((a, b) => a.sort - b.sort)[0] || null;
+}
+
+export function emailOf(a: Analysis | null | undefined) {
+  return a?.email || { to: '', subject: '', body: '' };
+}
+
+export async function copyText(t: string) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
+}

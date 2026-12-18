@@ -1,9 +1,10 @@
 import { listClients, listMeetings, listTodos, storeMode } from '@/lib/store';
 import { agentMode } from '@/lib/runAgent';
+import { connection } from 'next/server';
 
-export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  await connection(); // 每次都讀最新資料，不在 build 時預先產生
   try {
     const [clients, meetings, todos] = await Promise.all([listClients(), listMeetings(), listTodos()]);
     return Response.json({ clients, meetings, todos, mode: { store: storeMode(), agent: agentMode() } });

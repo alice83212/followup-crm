@@ -2,7 +2,6 @@ import { getClient, getMeeting, listMeetings, listTodos, saveAnalysis } from '@/
 import { runAgent, type AgentEvent } from '@/lib/runAgent';
 import { todayTaipei } from '@/lib/today';
 
-export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 // 回傳 NDJSON 串流：一行一個事件（進度 step、結果 result、錯誤 error）

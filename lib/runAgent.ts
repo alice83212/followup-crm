@@ -62,7 +62,7 @@ async function* runLocal(job: AgentJob): AsyncGenerator<AgentEvent> {
   const jobFile = path.join(dir, 'job.json');
   await writeFile(jobFile, JSON.stringify(job));
   const child = spawn(process.execPath, [AGENT_FILE, jobFile], {
-    env: { PATH: process.env.PATH || '', HOME: process.env.HOME || dir, ...agentEnv() },
+    env: { PATH: process.env.PATH || '', HOME: process.env.HOME || dir, ...agentEnv() } as unknown as NodeJS.ProcessEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';
@@ -176,7 +176,9 @@ async function* runMock(job: AgentJob): AsyncGenerator<AgentEvent> {
   } else if (job.mode === 'ask') {
     yield { type: 'step', text: '整理完成' };
     const q = job.question || '';
-    const hits = ((m.transcript || []) as any[]).filter((l) => q.split(/[\s，。？?]+/).some((k) => k.length >= 2 && l.text.includes(k))).slice(0, 3);
+    const clean = q.replace(/[\s，。？?！!、「」]/g, '');
+    const keys = Array.from({ length: Math.max(0, clean.length - 1) }, (_, i) => clean.slice(i, i + 2)).filter((k) => !/[的了嗎呢麼什怎哪有是在我要]/.test(k));
+    const hits = ((m.transcript || []) as any[]).map((l) => ({ l, n: keys.filter((k) => l.text.includes(k)).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.l);
     yield { type: 'result', data: { answer: hits.length ? hits.map((l) => `${l.t} ${l.who}：「${l.text}」`) : ['示範模式找不到相關句子。設定 API key 後，Claude 會讀完整逐字稿和過去的會議來回答。'] } };
   } else {
     yield { type: 'step', text: '整理完成' };
