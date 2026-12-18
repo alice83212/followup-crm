@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: '會後跟進小幫手',
+  title: '大利 CRM 小幫手',
   description: '把 Google Meet 逐字稿變成會議重點、待辦和跟進信的業務小幫手（Claude Agent SDK）',
 };
 

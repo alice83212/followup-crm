@@ -1,4 +1,4 @@
-# 會後跟進小幫手（followup-crm）
+# 大利 CRM 小幫手（followup-crm）
 
 B2B 業務開完會後，要把會議重點整理進 CRM、列待辦、寫跟進信，通常要花 20～30 分鐘，而且常常拖到忘記。
 這個 POC 把 **Google Meet 逐字稿** 交給 **Claude Agent SDK**，自動整理成：

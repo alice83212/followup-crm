@@ -1,4 +1,4 @@
-// 會後跟進小幫手的 AI agent（Claude Agent SDK）
+// 大利 CRM 小幫手的 AI agent（Claude Agent SDK）
 // 用法：node agent/meeting-agent.mjs job.json
 // 每一行輸出一個 JSON：{type:'step',text} 是進度，{type:'result',data} 是結果，{type:'error',message} 是錯誤
 import { readFileSync } from 'node:fs';
