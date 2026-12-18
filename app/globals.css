@@ -211,3 +211,5 @@ table.list tr.click:hover .view { opacity: 1; }
   .tour-card { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; padding: 12px; }
   .tour-avatar { width: 44px; height: 44px; }
 }
+.btn.danger { background: #C2410C; border-color: #C2410C; color: #fff; }
+.reset-confirm { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #FFF4EC; border: 1px solid #F5C9A8; border-radius: 10px; padding: 10px 14px; font-size: 14px; }

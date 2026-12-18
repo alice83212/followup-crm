@@ -107,7 +107,7 @@ export default function App() {
       <main className="page">
         {page === 'meet' && <MeetingsPage data={data} reload={reload} setData={setDataFn} clientId={clientId} setClientId={setClientId} tab={tab} setTab={setTab} onToast={onToast} />}
         {page === 'clients' && <ClientsPage data={data} setData={setDataFn} view={view} setView={setView} panel={panel} setPanel={setPanel} onToast={onToast} openMeeting={(id) => { setPanel(null); setClientId(id); setPage('meet'); }} />}
-        {page === 'settings' && <Settings data={data} onTour={startTour} />}
+        {page === 'settings' && <Settings data={data} onTour={startTour} reload={reload} onToast={onToast} />}
       </main>
       <div className="foot">會議內容和金額是虛構的</div>
 
@@ -191,8 +191,22 @@ function Party() {
   );
 }
 
-function Settings({ data, onTour }: { data: Data; onTour: () => void }) {
+function Settings({ data, onTour, reload, onToast }: { data: Data; onTour: () => void; reload: () => Promise<void> | void; onToast: (t: string) => void }) {
   const [time, setTime] = useState('09:00');
+  const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const doReset = async () => {
+    setResetting(true);
+    try {
+      const r = await fetch('/api/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'reset-demo' }) });
+      if (!r.ok) throw new Error();
+      Object.keys(localStorage).filter((k) => k.startsWith('followup-done-')).forEach((k) => localStorage.removeItem(k));
+      await reload();
+      setConfirming(false);
+      onToast('示範資料已重置');
+    } catch { onToast('重置失敗，請稍後再試'); }
+    finally { setResetting(false); }
+  };
   useEffect(() => { setTime(localStorage.getItem('followup-remind') || '09:00'); }, []);
   const row = (k: string, v: React.ReactNode, note?: string) => (
     <div className="need" style={{ gridTemplateColumns: '160px minmax(0,1fr)' }}><span className="l">{k}</span><div>{v}{note && <div className="small muted">{note}</div>}</div></div>
@@ -211,6 +225,19 @@ function Settings({ data, onTour }: { data: Data; onTour: () => void }) {
         {row('資料庫', data.mode.store === 'supabase' ? 'Supabase' : '示範資料（重新啟動會還原）')}
         {row('Google Meet', '示範版使用範例錄影', '正式版會串 Google Meet API 讀逐字稿')}
         {row('Zoom、Teams', <span className="soon">即將支援</span>)}
+      </div>
+      <div className="card" style={{ padding: '6px 20px 16px', marginTop: 16 }}>
+        <h2 style={{ margin: '12px 0 4px' }}>示範資料</h2>
+        <div className="small muted" style={{ marginBottom: 10 }}>Demo 前可以一鍵把客戶、會議、待辦和客戶資料恢復成最初的 6 位示範客戶。你在這段時間做的修改都會被清掉。</div>
+        {!confirming
+          ? <button className="btn" onClick={() => setConfirming(true)}>↺ 重置示範資料</button>
+          : <div className="reset-confirm">
+              <span>確定要重置嗎？所有修改會恢復成初始示範資料。</span>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn ghost sm" disabled={resetting} onClick={() => setConfirming(false)}>取消</button>
+                <button className="btn danger sm" disabled={resetting} onClick={doReset}>{resetting ? '重置中…' : '確定重置'}</button>
+              </div>
+            </div>}
       </div>
       <div className="row" style={{ marginTop: 16 }}><button className="btn orange" onClick={onTour}>重看操作導覽</button></div>
     </div>
