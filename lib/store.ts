@@ -31,6 +31,17 @@ function mem(): Mem {
   if (!g.__mem) g.__mem = structuredClone(seed) as unknown as Mem;
   return g.__mem;
 }
+// 重置示範資料：只清 clients / meetings / todos 三張示範表，再放回初始資料
+export async function resetDemo() {
+  const db = sb();
+  if (!db) { g.__mem = structuredClone(seed) as unknown as Mem; return; }
+  for (const t of ['todos', 'meetings', 'clients']) must(await db.from(t).delete().not('id', 'is', null).select('id'));
+  const S = seed as unknown as Mem;
+  must(await db.from('clients').insert(S.clients).select('id'));
+  must(await db.from('meetings').insert(S.meetings).select('id'));
+  must(await db.from('todos').insert(S.todos).select('id'));
+  seeded = Promise.resolve();
+}
 export const storeMode = () => (sb() ? 'supabase' : 'memory');
 async function dbReady(): Promise<SupabaseClient | null> {
   const db = sb();
