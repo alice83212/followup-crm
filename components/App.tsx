@@ -65,7 +65,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <div className="brand"><span className="brand-dot">跟</span>會後跟進小幫手</div>
+        <div className="brand"><img src="/logo.svg" alt="" width={32} height={32} style={{ borderRadius: 8 }} />會後跟進小幫手</div>
         <nav className="nav">
           {([['meet', '會議整理'], ['clients', '客戶'], ['settings', '設定']] as [Page, string][]).map(([k, l]) => (
             <button key={k} className={page === k ? 'on' : ''} onClick={() => { setPage(k); setPanel(null); }}>{l}</button>
