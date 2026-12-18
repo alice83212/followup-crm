@@ -166,3 +166,6 @@ table.list tr.click:hover .view { opacity: 1; }
 @keyframes cfFall{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),105vh) rotate(var(--rot));opacity:.9}}
 @keyframes cfBurst{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--bx),var(--by)) scale(1);opacity:0}}
 @keyframes celebIn{0%{transform:translateY(20px) scale(.9);opacity:0}100%{transform:none;opacity:1}}
+.ptlist { margin: 4px 0 0; padding-left: 20px; }
+.ptlist li { padding: 7px 0; border-bottom: 1px solid #F1EEE8; line-height: 1.6; }
+.ptlist li::marker { color: var(--teal); }

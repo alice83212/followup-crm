@@ -42,7 +42,7 @@ const SCHEMAS = {
     type: 'object', additionalProperties: false,
     required: ['points', 'promise', 'stage_text', 'stage_note', 'needs', 'need_summary', 'todos', 'email'],
     properties: {
-      points: { type: 'array', description: '3～5 條會議重點。每條一行、25 字以內，只寫結論，保留數字或日期；who 填說話者', items: { type: 'object', additionalProperties: false, required: ['who', 'text'], properties: { who: { type: 'string' }, text: { type: 'string' } } } },
+      points: { type: 'array', description: '3～5 條這場會議的重點。每條一行、25 字以內，只寫結論，保留數字或日期；不要寫是誰說的', items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } } },
       promise: { type: 'string', description: 'Alice 在會議中答應客戶的事，含日期' },
       stage_text: { type: 'string', description: '建議的成交階段，只能用：潛在客戶開發、資格確認、提案／報價、合約協商、成交；可用「A → B」表示建議往下一階段' },
       stage_note: { type: 'string', description: '一句括號說明，例如「（客戶已要報價）」' },
@@ -54,7 +54,7 @@ const SCHEMAS = {
   },
   ask: {
     type: 'object', additionalProperties: false, required: ['answer'],
-    properties: { answer: { type: 'array', items: { type: 'string' }, description: '2～5 條條列回答，每條一句，必要時註明出自哪一場會議' } },
+    properties: { answer: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string' }, description: '2～3 條重點回答，每條一句、30 字以內，不要鋪陳' } },
   },
   polish: {
     type: 'object', additionalProperties: false, required: ['subject', 'body'],

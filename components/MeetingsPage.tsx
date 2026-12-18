@@ -146,7 +146,7 @@ export default function MeetingsPage({ data, reload, setData, clientId, setClien
                         <h2>AI 整理的會議重點</h2>
                         <button className="btn ghost sm" disabled={run?.running} onClick={() => analyze()}>↻ 重新整理</button>
                       </div>
-                      {a.points.map((p, i) => <div key={i} className="pt"><span className="who">{p.who}</span><span>{p.text}</span></div>)}
+                      <ul className="ptlist">{a.points.map((p, i) => <li key={i}>{p.text}</li>)}</ul>
                       <div className="box" style={{ marginTop: 12 }}>
                         <div className="small"><b>我答應客戶的事：</b>{a.promise}</div>
                         <div className="small" style={{ marginTop: 4 }}><b>建議階段：</b>{a.stage_text} <span className="muted">{a.stage_note}</span></div>

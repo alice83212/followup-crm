@@ -190,7 +190,7 @@ function ClientPanel({ c, data, onClose, onMail, onTr, openMeeting }: { c: Clien
           <h2 style={{ margin: '14px 0 10px' }}>會議紀錄</h2>
           <div className="tl">
             {meetings.map((m, i) => {
-              const pts = m.analysis?.points?.map((p) => `${p.who}：${p.text}`) || m.past_points || [];
+              const pts = m.analysis?.points?.map((p) => (p.who ? `${p.who}：${p.text}` : p.text)) || m.past_points || [];
               const isOpen = openIdx.includes(i);
               return (
                 <div key={m.id} className="tl-item">

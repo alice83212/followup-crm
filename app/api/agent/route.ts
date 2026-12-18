@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const past = (await listMeetings(meeting.client_id)).filter((m) => m.id !== meeting.id);
   const history = past.map((m) => ({
     date_label: m.date_label, title: m.title,
-    points: m.analysis?.points?.map((p) => `${p.who}：${p.text}`) || m.past_points || [],
+    points: m.analysis?.points?.map((p) => (p.who ? `${p.who}：${p.text}` : p.text)) || m.past_points || [],
     transcript: m.transcript,
   }));
   const job = {
