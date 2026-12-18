@@ -127,7 +127,7 @@ function Tour({ i, onNext, onPrev, onSkip }: { i: number; onNext: () => void; on
       <div className="tour-card" style={{ top, left }} role="dialog" aria-label="操作導覽">
         <div className="tour-avatar"><Cat size={52} step={i + 1} /></div>
         <div className="grow">
-          <div className="small" style={{ color: 'var(--orange)', fontWeight: 700 }}>橘橘小幫手・步驟 {i + 1}/{STEPS.length}</div>
+          <div className="small" style={{ color: 'var(--orange)', fontWeight: 700 }}>大利小幫手・步驟 {i + 1}/{STEPS.length}</div>
           <div style={{ fontWeight: 800, fontSize: 16, margin: '2px 0 4px' }}>{s.t}</div>
           <div className="small" style={{ color: 'var(--sub)' }}>{s.d}</div>
           <div className="row" style={{ marginTop: 12, justifyContent: 'space-between' }}>
@@ -156,7 +156,7 @@ function Party() {
       <div className="celebrate">
         <div style={{ display: 'grid', placeItems: 'center' }}><Cat size={96} party /></div>
         <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6 }}>恭喜妳完成導覽！</div>
-        <div className="small muted">之後想再看一次，按右下角的橘橘就好。</div>
+        <div className="small muted">之後想再看一次，按右下角的大利就好。</div>
       </div>
     </>
   );

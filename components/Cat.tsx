@@ -1,4 +1,4 @@
-// 小幫手「橘橘」：SVG 橘貓，pose 決定這一步的動作
+// 小幫手「大利」：SVG 橘貓，pose 決定這一步的動作
 import type { CSSProperties } from 'react';
 
 const HIDE: CSSProperties = { display: 'none' };
