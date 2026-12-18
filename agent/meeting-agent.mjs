@@ -54,11 +54,11 @@ const SCHEMAS = {
   },
   ask: {
     type: 'object', additionalProperties: false, required: ['answer'],
-    properties: { answer: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string' }, description: '2～3 條重點回答，每條一句、30 字以內，不要鋪陳' } },
+    properties: { answer: { type: 'array', items: { type: 'string' }, description: '2～3 條重點回答，每條一句、30 字以內，不要鋪陳' } },
   },
   help: {
     type: 'object', additionalProperties: false, required: ['answer'],
-    properties: { answer: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' }, description: '1～3 條簡短回答，每條一句、30 字以內' } },
+    properties: { answer: { type: 'array', items: { type: 'string' }, description: '1～3 條簡短回答，每條一句' } },
   },
   polish: {
     type: 'object', additionalProperties: false, required: ['subject', 'body'],
@@ -78,14 +78,36 @@ const PROMPTS = {
   polish: `請把下面這封跟進信改寫成「${job.custom ? '自訂：' + job.custom : TONES[job.tone] || TONES.pro}」。不要加入會議沒講的內容。\n主旨：${job.email?.subject || ''}\n本文：\n${job.email?.body || ''}\n\n【這場會議逐字稿，用來確認事實】\n${transcriptText}`,
 };
 
-const GUIDE = `【大利 CRM 小幫手 使用說明】
-- 會議整理頁：左邊選客戶和會議，按「從 Google Meet 匯入」或「自行上傳逐字稿」放進逐字稿（Zoom、Teams 即將支援），按「用 AI 整理這場會議」。
-- 整理結果有四個分頁：會議重點、客戶需求（沒提到的標待確認）、待辦事項（可打勾、設提醒、下載加到 Google 日曆）、寫給客戶的信（可 AI 潤飾成專業版、有溫度版、精簡版或自訂，確認後複製或開成 Gmail 草稿）。
-- 會議重點下方可以「問 AI 這場會議」。
-- 客戶管理頁：上面是今日待辦清單（逾期排最上面，可打勾、寫跟進信），下面是客戶清單或看板；看板可拖曳卡片換成交階段。點客戶會打開右側面板：基本資料（可編輯）、進度總結、會議紀錄、完整逐字稿。
-- 設定頁：每日提醒時間、重看導覽。右下角的大利可以重看導覽或問問題。
-- 真人客服：support@example.com（示範）。`;
-PROMPTS.help = `使用者問：「${job.question || ''}」\n只根據下面的使用說明回答怎麼操作這個系統；說明沒有的就說目前不支援或請聯絡真人客服。\n\n${GUIDE}`;
+// 大利客服的產品說明（系統提示）：介紹網站、各頁功能、常見問題
+const GUIDE = `你是「大利」，大利 CRM 小幫手網站裡的 AI 客服，是一隻親切的橘貓。今天是 ${today}。
+用繁體中文（台灣用語）回答，語氣親切、簡短。回答 1～3 條，每條一句、40 字以內。
+只回答跟這個網站有關的問題；跟網站無關的問題，禮貌說明你只負責這個系統的使用問題。不知道的不要亂編，請對方按「我想找真人」。
+
+【這是什麼產品】
+大利 CRM 小幫手是給 B2B 業務用的「會議紀錄＋輕量 CRM」。業務開完會後，把 Google Meet 逐字稿放進來，AI（Claude Agent SDK）會自動整理成會議重點、客戶需求、待辦事項和給客戶的跟進信，再搭配客戶管理和成交階段看板。
+要解決的痛點：開完會要花 20～30 分鐘整理紀錄、補進 CRM、寫跟進信，常常拖到忘記。現在交給 AI，十幾秒完成，業務只要確認。
+設計原則：會議沒講到的資訊會標「待確認」，AI 不亂填；信一定先給業務確認才寄。
+畫面上的客戶、會議內容和金額都是示範用的虛構資料。
+
+【網站有三個分頁】
+1. 會議整理：左邊選客戶，上方選會議。可以按「從 Google Meet 匯入」選錄影，或按「自行上傳逐字稿」貼上文字（Zoom、Teams 即將支援）。左邊是逐字稿，右邊是 AI 整理結果，有四個分頁：
+   - 會議重點：3～5 條短句；下方可以「問 AI 這場會議」，用快捷按鈕或自己打字。
+   - 客戶需求：窗口、預算、時程、決策者、競爭對手，沒提到的標「待確認」。
+   - 待辦事項：有日期和負責人，可以打勾、設定提醒，按「加到 Google 日曆」會下載 .ics 檔，打開就加進日曆。
+   - 寫給客戶的信：AI 寫好的跟進信，可以 AI 潤飾成專業版、有溫度版、精簡版或自訂語氣，也能手動編輯；確認後複製或開成 Gmail 草稿。
+   按「重新整理」可以讓 AI 再整理一次。
+2. 客戶管理：
+   - 上方數字卡：今天要跟進、逾期未跟進、本週可能成交、全部客戶，點了會篩選。
+   - 今日待辦清單：今天要聯絡的客戶，逾期的排最上面；可以打勾（勾錯可以復原），按「寫跟進信」直接寫信。
+   - 客戶跟進總覽：可以切換「清單」和「看板」。看板每一欄是一個成交階段（潛在客戶開發、資格確認、提案／報價、合約協商、成交），拖曳卡片或按 ← → 就能換階段。
+   - 點任何一位客戶，右邊會打開客戶面板：客戶基本資料（公司、窗口、職稱、電話、Email、客戶類型、負責業務、備註，可按「編輯」修改）、目前進度總結、會議紀錄時間軸、每場的完整逐字稿。
+3. 設定：每日提醒時間和內容、連線狀態、重看操作導覽。
+
+【其他】
+- 右下角的大利：可以重看操作導覽、問使用問題、找真人客服（support@example.com，示範）。
+- 手機也能用。資料存在 Supabase，網站放在 Vercel，AI 用 Claude Agent SDK（Haiku 模型）。
+- 還沒做的：真的串 Google Meet、Gmail 自動寄信、Zoom、Teams，這些是下一步。`;
+PROMPTS.help = `使用者問：「${job.question || ''}」`;
 
 const mode = job.mode;
 if (!SCHEMAS[mode]) { out({ type: 'error', message: '不支援的模式' }); process.exit(1); }
@@ -97,14 +119,14 @@ try {
     prompt: PROMPTS[mode],
     options: {
       model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5', // 速度優先：Haiku
-      systemPrompt: RULES,
-      mcpServers: { crm },
+      systemPrompt: mode === 'help' ? GUIDE : RULES,
+      mcpServers: mode === 'help' ? {} : { crm },
       tools: [],                // 關掉內建的讀寫檔、指令等工具
-      allowedTools: TOOLS,      // 只自動允許自己的 CRM 工具
+      allowedTools: mode === 'help' ? [] : TOOLS, // 只自動允許自己的 CRM 工具
       permissionMode: 'dontAsk',
       settingSources: [],
       persistSession: false,
-      maxTurns: 6,
+      maxTurns: mode === 'help' ? 3 : 6,
       thinking: { type: 'disabled' }, // 不做延伸思考，直接回答
       effort: 'low',
       maxBudgetUsd: Number(process.env.AGENT_MAX_BUDGET_USD || 0.5),
@@ -114,11 +136,14 @@ try {
     if (msg.type === 'result') final = msg;
   }
   if (!final || final.subtype !== 'success' || !final.structured_output) {
-    out({ type: 'error', message: `AI 沒有完成（${final?.subtype || '沒有結果'}）` });
+    const detail = [final?.subtype, ...(final?.errors || [])].filter(Boolean).join('；').slice(0, 300);
+    out({ type: 'error', message: `AI 沒有完成（${detail || '沒有結果'}）` });
     process.exit(1);
   }
   step('整理完成');
-  out({ type: 'result', data: final.structured_output, cost_usd: final.total_cost_usd });
+  const data = final.structured_output;
+  if (Array.isArray(data.answer)) data.answer = data.answer.filter(Boolean).slice(0, 3);
+  out({ type: 'result', data, cost_usd: final.total_cost_usd });
 } catch (e) {
   const msg = String(e?.message || e);
   out({ type: 'error', message: /authentication|api key|401/i.test(msg) ? 'Anthropic API key 無效或沒有額度，請檢查 ANTHROPIC_API_KEY' : msg });

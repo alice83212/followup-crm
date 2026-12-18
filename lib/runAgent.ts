@@ -118,7 +118,8 @@ async function findBaseSnapshot(): Promise<string | null> {
 async function buildBaseSnapshot(): Promise<string | null> {
   try {
     const { Sandbox } = await import('@vercel/sandbox');
-    const base: any = await Sandbox.getOrCreate({ name: BASE_NAME, timeout: 10 * 60 * 1000, resources: { vcpus: 2 } } as any);
+    // 只保留最新 1 份快照，舊的自動刪掉，避免吃光免費方案的快照空間
+    const base: any = await Sandbox.getOrCreate({ name: BASE_NAME, timeout: 10 * 60 * 1000, resources: { vcpus: 2 }, keepLastSnapshots: { count: 1, expiration: SNAPSHOT_TTL, deleteEvicted: true } } as any);
     const err = await installSdk(base);
     if (err) { await base.stop().catch(() => {}); return null; }
     const snap = await base.snapshot({ expiration: SNAPSHOT_TTL }); // 建快照時會自動停掉這台
@@ -145,13 +146,14 @@ async function* runInSandbox(job: AgentJob): AsyncGenerator<AgentEvent> {
       ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : {}),
       timeout: 5 * 60 * 1000,
       resources: { vcpus: 2 },
+      persistent: false, // 用完即丟，關機時不要自動存快照（之前每跑一次就多一份，把空間用光）
     } as any);
   } catch (e) {
     // 快照可能剛好過期或被刪：清掉快取，改用空白環境現裝
     console.warn('[agent] 從快照開機失敗', (e as Error)?.message);
     cachedSnapshot = null;
     snapshotId = null;
-    sandbox = await Sandbox.create({ timeout: 5 * 60 * 1000, resources: { vcpus: 2 } } as any);
+    sandbox = await Sandbox.create({ timeout: 5 * 60 * 1000, resources: { vcpus: 2 }, persistent: false } as any);
   }
   try {
     if (!snapshotId) {
