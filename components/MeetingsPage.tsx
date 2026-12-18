@@ -135,18 +135,18 @@ export default function MeetingsPage({ data, reload, setData, clientId, setClien
                   <div style={{ fontSize: 15, fontWeight: 700 }}>這場會議還沒整理</div>
                   <div className="small muted" style={{ margin: '6px 0 14px' }}>AI 會讀逐字稿、對照這位客戶過去的會議，整理出重點、需求、待辦和跟進信。</div>
                   <button className="btn primary" disabled={run?.running} onClick={() => analyze()}>✨ 用 AI 整理這場會議</button>
-                  <div style={{ textAlign: 'left', maxWidth: 360, margin: '0 auto' }}><Steps run={run} /></div>
+                  <div style={{ textAlign: 'left', maxWidth: 360, margin: '0 auto' }}><Steps run={run} label="AI 整理中" /></div>
                 </div>
               ) : (
                 <>
-                  {run && <div className="box" style={{ marginBottom: 12 }}><Steps run={run} /></div>}
+                  {run && <div className="box" style={{ marginBottom: 12 }}><Steps run={run} label="AI 整理中" /></div>}
                   {tab === 'points' && (
                     <div>
                       <div className="row" style={{ justifyContent: 'space-between' }}>
                         <h2>AI 整理的會議重點</h2>
                         <button className="btn ghost sm" disabled={run?.running} onClick={() => analyze()}>↻ 重新整理</button>
                       </div>
-                      {a.points.map((p, i) => <div key={i} className="pt"><span className="who">{p.who}</span><span>{p.text}</span></div>)}
+                      <ul className="ptlist">{a.points.map((p, i) => <li key={i}>{p.text}</li>)}</ul>
                       <div className="box" style={{ marginTop: 12 }}>
                         <div className="small"><b>我答應客戶的事：</b>{a.promise}</div>
                         <div className="small" style={{ marginTop: 4 }}><b>建議階段：</b>{a.stage_text} <span className="muted">{a.stage_note}</span></div>
@@ -158,7 +158,7 @@ export default function MeetingsPage({ data, reload, setData, clientId, setClien
                           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`例如：${client.who}對預算怎麼說？`} onKeyDown={(e) => { if (e.key === 'Enter') ask(q); }} />
                           <button className="btn primary sm" disabled={!q.trim() || askRun?.running} onClick={() => ask(q)}>送出</button>
                         </div>
-                        <Steps run={askRun} />
+                        <Steps run={askRun} label="AI 回答中" />
                         {answers.map((x, i) => (
                           <div key={i} className="box" style={{ marginTop: 10, background: '#fff', border: '1px solid var(--line)' }}>
                             <div className="small muted">問：{x.q}</div>

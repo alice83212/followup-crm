@@ -59,7 +59,7 @@ export default function EmailEditor({ meetingId, initial, onToast }: { meetingId
             <button className="btn primary sm" disabled={!custom.trim() || run?.running} onClick={() => polish('custom', custom)}>潤飾</button>
           </div>
         )}
-        <Steps run={run} />
+        <Steps run={run} label="AI 潤飾中" />
       </div>
 
       <div className="box" style={{ marginTop: 14, background: 'var(--orange-l)' }}>

@@ -82,38 +82,90 @@ async function* runLocal(job: AgentJob): AsyncGenerator<AgentEvent> {
 }
 
 // ---------- Vercel Sandbox ----------
+// 加速：第一次把 Agent SDK 裝好後存成「快照」，之後每次直接從快照開機，不用再 npm install。
+// 快照找不到或建立失敗時，退回舊做法（每次現裝），確保一定能跑。
+const BASE_NAME = `followup-agent-base-${SDK_VERSION.replace(/\./g, '-')}`;
+const SNAPSHOT_TTL = 30 * 24 * 60 * 60 * 1000; // 30 天後自動過期，下次用到時重建
+let cachedSnapshot: string | null = null;
+
+async function installSdk(sandbox: any): Promise<string | null> {
+  await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', SANDBOX_DIR] });
+  await sandbox.writeFiles([{ path: `${SANDBOX_DIR}/package.json`, content: Buffer.from(JSON.stringify({ type: 'module', private: true })) }]);
+  const install = await sandbox.runCommand({
+    cmd: 'npm', args: ['install', '--no-audit', '--no-fund', `@anthropic-ai/claude-agent-sdk@${SDK_VERSION}`, 'zod'],
+    cwd: SANDBOX_DIR,
+  });
+  return install.exitCode === 0 ? null : (await install.stderr()).slice(-300);
+}
+
+async function findBaseSnapshot(): Promise<string | null> {
+  if (process.env.AGENT_SNAPSHOT_ID) return process.env.AGENT_SNAPSHOT_ID;
+  if (cachedSnapshot) return cachedSnapshot;
+  try {
+    const { Snapshot } = await import('@vercel/sandbox');
+    const page: any = await Snapshot.list({ name: BASE_NAME, limit: 10 } as any);
+    const list: any[] = page?.snapshots || (await page.toArray?.()) || [];
+    const ok = list
+      .filter((x) => x.status === 'created' && (!x.expiresAt || x.expiresAt > Date.now() + 60_000))
+      .sort((x, y) => y.createdAt - x.createdAt)[0];
+    if (ok) cachedSnapshot = ok.id;
+  } catch (e) {
+    console.warn('[agent] 查快照失敗', (e as Error)?.message);
+  }
+  return cachedSnapshot;
+}
+
+async function buildBaseSnapshot(): Promise<string | null> {
+  try {
+    const { Sandbox } = await import('@vercel/sandbox');
+    const base: any = await Sandbox.getOrCreate({ name: BASE_NAME, timeout: 10 * 60 * 1000, resources: { vcpus: 2 } } as any);
+    const err = await installSdk(base);
+    if (err) { await base.stop().catch(() => {}); return null; }
+    const snap = await base.snapshot({ expiration: SNAPSHOT_TTL }); // 建快照時會自動停掉這台
+    cachedSnapshot = snap.snapshotId;
+    return cachedSnapshot;
+  } catch (e) {
+    console.warn('[agent] 建快照失敗，改用現裝', (e as Error)?.message);
+    return null;
+  }
+}
+
 async function* runInSandbox(job: AgentJob): AsyncGenerator<AgentEvent> {
   const { Sandbox } = await import('@vercel/sandbox');
+  const t0 = Date.now();
   yield { type: 'step', text: '啟動安全的執行環境' };
-  const snapshotId = process.env.AGENT_SNAPSHOT_ID;
-  const sandbox = await Sandbox.create({
-    ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : {}),
-    timeout: 5 * 60 * 1000,
-    resources: { vcpus: 2 },
-  } as any);
+  let snapshotId = await findBaseSnapshot();
+  if (!snapshotId) {
+    yield { type: 'step', text: '第一次使用，準備 AI 執行環境（之後會變快）' };
+    snapshotId = await buildBaseSnapshot();
+  }
+  let sandbox: any;
   try {
-    const agentCode = await readFile(AGENT_FILE);
-    const mk = await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', SANDBOX_DIR] });
-    if (mk.exitCode !== 0) {
-      yield { type: 'error', message: '建立工作資料夾失敗：' + (await mk.stderr()).slice(-300) };
-      return;
+    sandbox = await Sandbox.create({
+      ...(snapshotId ? { source: { type: 'snapshot', snapshotId } } : {}),
+      timeout: 5 * 60 * 1000,
+      resources: { vcpus: 2 },
+    } as any);
+  } catch (e) {
+    // 快照可能剛好過期或被刪：清掉快取，改用空白環境現裝
+    console.warn('[agent] 從快照開機失敗', (e as Error)?.message);
+    cachedSnapshot = null;
+    snapshotId = null;
+    sandbox = await Sandbox.create({ timeout: 5 * 60 * 1000, resources: { vcpus: 2 } } as any);
+  }
+  try {
+    if (!snapshotId) {
+      const err = await installSdk(sandbox);
+      if (err) { yield { type: 'error', message: '安裝 Agent SDK 失敗：' + err }; return; }
+    } else {
+      await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', SANDBOX_DIR] });
     }
+    const tReady = Date.now();
+    const agentCode = await readFile(AGENT_FILE);
     await sandbox.writeFiles([
       { path: `${SANDBOX_DIR}/meeting-agent.mjs`, content: agentCode },
       { path: `${SANDBOX_DIR}/job.json`, content: Buffer.from(JSON.stringify(job)) },
-      { path: `${SANDBOX_DIR}/package.json`, content: Buffer.from(JSON.stringify({ type: 'module', private: true })) },
     ]);
-    if (!snapshotId) {
-      yield { type: 'step', text: '安裝 Claude Agent SDK（第一次比較久）' };
-      const install = await sandbox.runCommand({
-        cmd: 'npm', args: ['install', '--no-audit', '--no-fund', `@anthropic-ai/claude-agent-sdk@${SDK_VERSION}`, 'zod'],
-        cwd: SANDBOX_DIR,
-      });
-      if (install.exitCode !== 0) {
-        yield { type: 'error', message: '安裝 Agent SDK 失敗：' + (await install.stderr()).slice(-300) };
-        return;
-      }
-    }
     const cmd = await sandbox.runCommand({
       cmd: 'node', args: ['meeting-agent.mjs', 'job.json'],
       cwd: SANDBOX_DIR,
@@ -138,6 +190,7 @@ async function* runInSandbox(job: AgentJob): AsyncGenerator<AgentEvent> {
     const last = parseLine(buf);
     if (last) { if (last.type !== 'step') sawEnd = true; yield last; }
     if (!sawEnd) yield { type: 'error', message: `AI 程式結束（代碼 ${done.exitCode}）` };
+    console.log(`[agent] mode=${job.mode} snapshot=${snapshotId ? 'yes' : 'no'} env_ready=${((tReady - t0) / 1000).toFixed(1)}s total=${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } finally {
     await sandbox.stop().catch(() => {});
   }

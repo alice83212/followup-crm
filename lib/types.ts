@@ -1,7 +1,7 @@
 export type Line = { t: string; who: string; text: string };
 export type Need = { label: string; value: string; pending: boolean };
 export type Analysis = {
-  points: { who: string; text: string }[];
+  points: { who?: string; text: string }[];
   promise: string;
   stage_text: string;
   stage_note: string;

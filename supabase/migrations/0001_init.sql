@@ -1,4 +1,4 @@
--- 會後跟進小幫手 POC schema
+-- 大利 CRM 小幫手 POC schema
 create table if not exists clients (
   id text primary key,
   name text not null,
