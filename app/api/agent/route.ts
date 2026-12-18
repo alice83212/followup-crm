@@ -44,7 +44,10 @@ export async function POST(req: Request) {
             const analysis = { ...rest, email: { to: client?.contact || '', subject: email?.subject || '', body: email?.body || '' } };
             await saveAnalysis(meeting.id, analysis, todos.map((t: any) => ({ due_label: t.due_label, owner: t.owner === 'client' ? 'client' : 'me', text: t.text, reminder: t.reminder || null, in_calendar: false })));
             send({ type: 'result', data: analysis, cost_usd: ev.cost_usd });
-          } else send(ev);
+          } else {
+            if (ev.type === 'error') console.error(`[agent] ${mode} error:`, ev.message);
+            send(ev);
+          }
         }
       } catch (e) {
         send({ type: 'error', message: String((e as Error)?.message || e) });
@@ -60,7 +63,12 @@ function streamEvents(events: AsyncGenerator<AgentEvent>) {
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(ctrl) {
-      try { for await (const ev of events) ctrl.enqueue(enc.encode(JSON.stringify(ev) + '\n')); }
+      try {
+        for await (const ev of events) {
+          if (ev.type === 'error') console.error('[agent] help error:', ev.message);
+          ctrl.enqueue(enc.encode(JSON.stringify(ev) + '\n'));
+        }
+      }
       catch (e) { ctrl.enqueue(enc.encode(JSON.stringify({ type: 'error', message: String((e as Error)?.message || e) }) + '\n')); }
       finally { ctrl.close(); }
     },
