@@ -25,6 +25,8 @@ export type AgentJob = {
 
 const SDK_VERSION = '0.3.352';
 const AGENT_FILE = path.join(process.cwd(), 'agent', 'meeting-agent.mjs');
+// Sandbox 裡的工作資料夾：用絕對路徑並自己建立，不依賴映像檔預設的工作目錄（有些映像檔沒有 /vercel/sandbox）
+const SANDBOX_DIR = '/tmp/agent';
 
 // 執行方式：
 // - mock：沒有 ANTHROPIC_API_KEY，或 AGENT_MOCK=1 → 用示範結果（沒金鑰也能 demo 介面）
@@ -91,16 +93,21 @@ async function* runInSandbox(job: AgentJob): AsyncGenerator<AgentEvent> {
   } as any);
   try {
     const agentCode = await readFile(AGENT_FILE);
+    const mk = await sandbox.runCommand({ cmd: 'mkdir', args: ['-p', SANDBOX_DIR] });
+    if (mk.exitCode !== 0) {
+      yield { type: 'error', message: '建立工作資料夾失敗：' + (await mk.stderr()).slice(-300) };
+      return;
+    }
     await sandbox.writeFiles([
-      { path: 'agent/meeting-agent.mjs', content: agentCode },
-      { path: 'agent/job.json', content: Buffer.from(JSON.stringify(job)) },
-      { path: 'agent/package.json', content: Buffer.from(JSON.stringify({ type: 'module', private: true })) },
+      { path: `${SANDBOX_DIR}/meeting-agent.mjs`, content: agentCode },
+      { path: `${SANDBOX_DIR}/job.json`, content: Buffer.from(JSON.stringify(job)) },
+      { path: `${SANDBOX_DIR}/package.json`, content: Buffer.from(JSON.stringify({ type: 'module', private: true })) },
     ]);
     if (!snapshotId) {
       yield { type: 'step', text: '安裝 Claude Agent SDK（第一次比較久）' };
       const install = await sandbox.runCommand({
         cmd: 'npm', args: ['install', '--no-audit', '--no-fund', `@anthropic-ai/claude-agent-sdk@${SDK_VERSION}`, 'zod'],
-        cwd: '/vercel/sandbox/agent',
+        cwd: SANDBOX_DIR,
       });
       if (install.exitCode !== 0) {
         yield { type: 'error', message: '安裝 Agent SDK 失敗：' + (await install.stderr()).slice(-300) };
@@ -109,7 +116,7 @@ async function* runInSandbox(job: AgentJob): AsyncGenerator<AgentEvent> {
     }
     const cmd = await sandbox.runCommand({
       cmd: 'node', args: ['meeting-agent.mjs', 'job.json'],
-      cwd: '/vercel/sandbox/agent',
+      cwd: SANDBOX_DIR,
       env: agentEnv(),
       detached: true,
     });
