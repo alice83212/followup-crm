@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import type { Analysis, Client, Meeting, Todo } from '@/lib/types';
 
 export type Data = { clients: Client[]; meetings: Meeting[]; todos: Todo[]; mode: { store: 'supabase' | 'memory'; agent: 'mock' | 'sandbox' | 'local' } };
@@ -53,13 +54,22 @@ export async function callAgent(body: Record<string, unknown>, onStep: (s: strin
   return result;
 }
 
-export function Steps({ run }: { run: AgentRun | null }) {
+// AI 執行中只顯示一行「AI 整理中…」＋已經過幾秒，不列出中間步驟
+export function Steps({ run, label = 'AI 處理中' }: { run: AgentRun | null; label?: string }) {
+  const [sec, setSec] = useState(0);
+  const running = !!run?.running;
+  useEffect(() => {
+    if (!running) return;
+    setSec(0);
+    const t0 = Date.now();
+    const id = setInterval(() => setSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [running]);
   if (!run) return null;
   return (
     <div className="steps">
-      {run.steps.map((s, i) => (
-        <div key={i}>{run.running && i === run.steps.length - 1 ? <span className="spin" /> : <span style={{ color: 'var(--teal)' }}>✓</span>}{s}</div>
-      ))}
+      {run.running && <div><span className="spin" />{label}…{sec > 0 ? `（${sec} 秒）` : ''}</div>}
+      {!run.running && !run.error && <div><span style={{ color: 'var(--teal)' }}>✓</span>完成</div>}
       {run.error && <div style={{ color: 'var(--red)' }}>⚠ {run.error}</div>}
     </div>
   );
